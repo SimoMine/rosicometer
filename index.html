@@ -148,8 +148,8 @@ h3 { font: 700 18px/1.25 var(--body); margin: 0; }
 .delta.up { color: var(--up); }
 .delta.down { color: var(--down); }
 .delta.zero { color: var(--ink-soft); }
-.trial { margin-top: 26px; }
-.trial h2 { font-size: 24px; }
+.trial { margin-top: 18px; }
+.azioni-classifica { display: flex; justify-content: flex-end; margin: 14px 0 6px; }
 
 /* Partite */
 .game { background: var(--paper); border-radius: 14px; padding: 14px 14px 10px; margin-bottom: 12px; }
@@ -2088,16 +2088,20 @@ function vistaClassifica() {
     const eloMassimo = Math.max(...tuttiGliElo);
     const righe = inClassifica.slice(1).map((giocatore, indice) => rigaClassifica(giocatore, indice + 2, eloMinimo, eloMassimo));
     html += `<ol class="ranks" start="2" aria-label="Classifica">${righe.join("")}</ol>`;
-  } else if (inProva.length) {
-    html += `<div class="empty"><strong>Classifica in arrivo.</strong>Si entra in classifica dopo ${partiteMinime} partite: intanto ecco chi è in prova.</div>`;
   }
 
+  // Chi ha meno partite del minimo sta sotto, senza numero
   if (inProva.length) {
     html += `
       <div class="trial">
-        <h2>In prova</h2>
-        <p class="muted small">Meno di ${partiteMinime} partite: il punteggio si sta ancora assestando.</p>
-        <ol class="ranks" aria-label="Giocatori in prova">${inProva.map(giocatore => rigaClassifica(giocatore, null)).join("")}</ol>
+        <ol class="ranks" aria-label="Giocatori con meno di ${partiteMinime} partite">${inProva.map(giocatore => rigaClassifica(giocatore, null)).join("")}</ol>
+      </div>`;
+  }
+
+  if (inClassifica.length || inProva.length) {
+    html += `
+      <div class="azioni-classifica">
+        <button class="btn quiet" type="button" data-condividi-classifica>Condividi la classifica</button>
       </div>`;
   }
 
@@ -2540,7 +2544,7 @@ function apriGiocatore(id) {
 
   let sottotitolo = "nessuna partita";
   if (posizione >= 0) sottotitolo = `${posizione + 1}° in classifica`;
-  else if (s.partite) sottotitolo = `in prova, ${s.partite} di ${partiteMinime} partite`;
+  else if (s.partite) sottotitolo = contaPartite(s.partite);
   sottotitolo += `, ${nomeStagione(idStagioneVisibile())}`;
   if (giocatore.active === false) sottotitolo += ", fuori dal gruppo";
 
@@ -3261,31 +3265,156 @@ async function creaImmaginePartita(partita) {
   return tela;
 }
 
-let immagineCorrente = null;
+// La corona della classifica, disegnata sulla tela (stessa forma di quella della pagina)
+function disegnaCorona(c, x, y, scala, angolo) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angolo);
+  c.scale(scala, scala);
+  c.fillStyle = "#e2b93b";
+  c.strokeStyle = "#7a5c00";
+  c.lineWidth = 2.2;
+  c.lineJoin = "round";
+  c.fill(new Path2D("M4 25 L2 8 L12 15 L20 3 L28 15 L38 8 L36 25 Z"));
+  c.stroke(new Path2D("M4 25 L2 8 L12 15 L20 3 L28 15 L38 8 L36 25 Z"));
+  rettangoloArrotondato(c, 4, 23, 32, 5, 1.5);
+  c.fill();
+  c.stroke();
+  for (const [cx, cy] of [[2.5, 7], [20, 2.8], [37.5, 7]]) {
+    c.beginPath();
+    c.arc(cx, cy, 2.4, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 1.6;
+    c.stroke();
+  }
+  c.restore();
+}
 
-async function apriCondivisione(idPartita, titolo = "Condividi la partita") {
-  const partita = stato.partite.find(p => p.id === idPartita);
-  if (!partita) return;
-  const tela = await creaImmaginePartita(partita);
+async function creaImmagineClassifica() {
+  await document.fonts.ready;
+  const { statistiche, inClassifica, inProva } = calcolo;
+  const righe = [
+    ...inClassifica.map((giocatore, indice) => ({ giocatore, posizione: indice + 1 })),
+    ...inProva.map(giocatore => ({ giocatore, posizione: null }))
+  ];
+
+  const fontTitoli = '"Big Shoulders Display", "Arial Narrow", sans-serif';
+  const fontTesto = '"Atkinson Hyperlegible", system-ui, sans-serif';
+  const larghezza = 1080;
+  const altezzaRiga = 124;
+  const inizioRighe = 300;
+  // Una piccola pausa tra chi è in classifica e chi ha meno partite
+  const stacco = inClassifica.length && inProva.length ? 40 : 0;
+  const altezza = inizioRighe + righe.length * altezzaRiga + stacco + 120;
+
+  const tela = document.createElement("canvas");
+  tela.width = larghezza;
+  tela.height = altezza;
+  const c = tela.getContext("2d");
+
+  c.fillStyle = "#d9e6e8";
+  c.fillRect(0, 0, larghezza, altezza);
+
+  c.fillStyle = "#172634";
+  c.font = `800 96px ${fontTitoli}`;
+  c.fillText("Classifica", 72, 150);
+  c.fillStyle = "#4d5f6c";
+  c.font = `400 38px ${fontTesto}`;
+  const lega = infoLega()?.name;
+  c.fillText(`${lega ? lega + ", " : ""}${nomeStagione(idStagioneVisibile())}, al ${formattaData(dataDiOggi())}`, 72, 210);
+
+  c.fillStyle = "#172634";
+  c.fillRect(72, inizioRighe - 40, larghezza - 144, 4);
+
+  righe.forEach(({ giocatore, posizione }, indice) => {
+    const y = inizioRighe + indice * altezzaRiga + (posizione ? 0 : stacco);
+    const s = statistiche[giocatore.id];
+    const [sfondo, testo] = colorePedina(giocatore.id);
+
+    // Numero della posizione
+    c.fillStyle = posizione === 1 ? "#a47c00" : "#4d5f6c";
+    c.font = `800 52px ${fontTitoli}`;
+    c.textAlign = "center";
+    c.fillText(posizione ? String(posizione) : "–", 100, y + 60);
+
+    // Pedina
+    rettangoloArrotondato(c, 146, y, 84, 84, 14);
+    c.fillStyle = sfondo;
+    c.fill();
+    c.strokeStyle = "rgba(23, 38, 52, .18)";
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = testo;
+    c.fillText(giocatore.name.trim().charAt(0).toUpperCase(), 188, y + 62);
+    c.textAlign = "left";
+    if (posizione === 1) disegnaCorona(c, 204, y - 22, 1.15, 0.42);
+
+    c.fillStyle = "#172634";
+    c.font = `700 46px ${fontTesto}`;
+    c.fillText(giocatore.name, 260, y + 40);
+    c.fillStyle = "#4d5f6c";
+    c.font = `400 32px ${fontTesto}`;
+    c.fillText(`${contaPartite(s.partite)}, ${s.vittorie} ${s.vittorie === 1 ? "vittoria" : "vittorie"}`, 260, y + 84);
+
+    c.textAlign = "right";
+    c.fillStyle = posizione === 1 ? "#a47c00" : "#172634";
+    c.font = `800 64px ${fontTitoli}`;
+    c.fillText(scriviElo(s.elo), larghezza - 72, y + 52);
+    if (s.ultimaVariazione != null) {
+      const variazione = s.ultimaVariazione;
+      c.fillStyle = Math.round(variazione) > 0 ? "#23744a" : Math.round(variazione) < 0 ? "#b23a2e" : "#4d5f6c";
+      c.font = `400 30px ${fontTesto}`;
+      c.fillText(`${conSegno(variazione)} ultima`, larghezza - 72, y + 92);
+    }
+    c.textAlign = "left";
+  });
+
+  c.fillStyle = "#c8352b";
+  c.font = `800 44px ${fontTitoli}`;
+  c.fillText("Rosicometer", 72, altezza - 56);
+  return tela;
+}
+
+let immagineCorrente = null;
+let titoloImmagineCorrente = "";
+
+// Mostra l'anteprima di un'immagine già pronta, con Scarica e (se il telefono sa farlo) Condividi
+async function mostraImmagine(tela, nomeFile, titoloFinestra, testoAlternativo, titoloCondivisione) {
   const blob = await new Promise(risolvi => tela.toBlob(risolvi, "image/png"));
-  const numero = calcoloDi(stagioneDiUnaData(partita.date).id).numeroPartita[partita.id] ?? "";
-  immagineCorrente = new File([blob], `partita-${numero}-${partita.date}.png`, { type: "image/png" });
+  immagineCorrente = new File([blob], nomeFile, { type: "image/png" });
+  titoloImmagineCorrente = titoloCondivisione;
 
   const anteprima = trova("#anteprimaImmagine");
   if (anteprima.src) URL.revokeObjectURL(anteprima.src);
   anteprima.src = URL.createObjectURL(blob);
-  anteprima.alt = `Riepilogo della partita: ${descriviPartita(partita.results)}`;
-  trova("#titoloCondividi").textContent = titolo;
+  anteprima.alt = testoAlternativo;
+  trova("#titoloCondividi").textContent = titoloFinestra;
 
-  // Se il telefono non sa condividere file, resta solo "Scarica"
   const puoCondividere = Boolean(navigator.canShare && navigator.canShare({ files: [immagineCorrente] }));
   trova("#btnCondividiImmagine").hidden = !puoCondividere;
   trova("#finestraCondividi").showModal();
 }
 
+async function apriCondivisioneClassifica() {
+  const tela = await creaImmagineClassifica();
+  const elenco = calcolo.inClassifica.map((giocatore, indice) =>
+    `${indice + 1}° ${giocatore.name} ${scriviElo(calcolo.statistiche[giocatore.id].elo)}`).join(", ");
+  await mostraImmagine(tela, `classifica-${dataDiOggi()}.png`, "Condividi la classifica",
+    `Classifica: ${elenco || "nessuno ancora in classifica"}`, "Classifica");
+}
+
+async function apriCondivisione(idPartita, titolo = "Condividi la partita") {
+  const partita = stato.partite.find(p => p.id === idPartita);
+  if (!partita) return;
+  const tela = await creaImmaginePartita(partita);
+  const numero = calcoloDi(stagioneDiUnaData(partita.date).id).numeroPartita[partita.id] ?? "";
+  await mostraImmagine(tela, `partita-${numero}-${partita.date}.png`, titolo,
+    `Riepilogo della partita: ${descriviPartita(partita.results)}`, "Partita di gioco strategico");
+}
+
 trova("#btnCondividiImmagine").addEventListener("click", async () => {
   try {
-    await navigator.share({ files: [immagineCorrente], title: "Partita di gioco strategico" });
+    await navigator.share({ files: [immagineCorrente], title: titoloImmagineCorrente });
   } catch (errore) {
     if (errore?.name !== "AbortError") mostraNotifica("Condivisione non riuscita: prova con Scarica.");
   }
@@ -4483,6 +4612,8 @@ document.addEventListener("click", async evento => {
     disegna();
   } else if (dati.coloreGiocatore) {
     scegliColoreGiocatore(dati.dove, dati.coloreGiocatore);
+  } else if (dati.condividiClassifica !== undefined) {
+    apriCondivisioneClassifica();
   } else if (dati.cronometro) {
     gestisciCronometro(dati.cronometro);
   } else if (dati.bozzaCronometro === "continua") {
