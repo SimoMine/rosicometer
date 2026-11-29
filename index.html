@@ -148,7 +148,6 @@ h3 { font: 700 18px/1.25 var(--body); margin: 0; }
 .delta.up { color: var(--up); }
 .delta.down { color: var(--down); }
 .delta.zero { color: var(--ink-soft); }
-.trial { margin-top: 18px; }
 .azioni-classifica { display: flex; justify-content: flex-end; margin: 14px 0 6px; }
 
 /* Partite */
@@ -773,7 +772,6 @@ const versioneFirebase = "10.12.2";
 // ===== Regole del punteggio =====
 const eloIniziale = 0;        // tutti partono da zero e si può andare anche sotto
 const kBase = 40;             // quanti punti si muovono in una partita "normale"
-const partiteMinime = 5;      // partite per entrare in classifica
 const quotaPatta = 2 / 3;     // in una patta ogni vincitore prende 2/3 di una vittoria da solo
 
 // Posta in gioco: il K si moltiplica per il fattore tavolo e per quello della durata.
@@ -1584,10 +1582,10 @@ function calcolaElo(giocatori, partite) {
   }
 
   const perElo = (primo, secondo) => statistiche[secondo.id].elo - statistiche[primo.id].elo;
-  const inClassifica = giocatori.filter(g => statistiche[g.id].partite >= partiteMinime).sort(perElo);
-  const inProva = giocatori.filter(g => statistiche[g.id].partite > 0 && statistiche[g.id].partite < partiteMinime).sort(perElo);
+  // In classifica c'è chiunque abbia giocato almeno una partita
+  const inClassifica = giocatori.filter(g => statistiche[g.id].partite > 0).sort(perElo);
 
-  return { statistiche, variazioniPerPartita, eloDopoPerPartita, numeroPartita, partiteInOrdine, inClassifica, inProva };
+  return { statistiche, variazioniPerPartita, eloDopoPerPartita, numeroPartita, partiteInOrdine, inClassifica };
 }
 
 // Probabilità di vincere secondo l'Elo: ognuno pesa 10^(Elo/400)
@@ -2055,10 +2053,10 @@ const coronaDelPrimo = `<svg class="corona" viewBox="0 0 40 30" role="img" aria-
 
 function vistaClassifica() {
   const contenitore = trova("#vista-classifica");
-  const { statistiche, inClassifica, inProva } = calcolo;
+  const { statistiche, inClassifica } = calcolo;
   let html = "";
 
-  if (!inClassifica.length && !inProva.length) {
+  if (!inClassifica.length) {
     const stagioneVuotaMaNonLaPrima = stato.partite.some(partita => !partita.deleted) && idStagioneVisibile() !== "sempre";
     let invito;
     if (stagioneVuotaMaNonLaPrima) invito = `${nomeStagione(idStagioneVisibile())} non ha ancora partite: tutti ripartono da ${eloIniziale}.`;
@@ -2090,15 +2088,7 @@ function vistaClassifica() {
     html += `<ol class="ranks" start="2" aria-label="Classifica">${righe.join("")}</ol>`;
   }
 
-  // Chi ha meno partite del minimo sta sotto, senza numero
-  if (inProva.length) {
-    html += `
-      <div class="trial">
-        <ol class="ranks" aria-label="Giocatori con meno di ${partiteMinime} partite">${inProva.map(giocatore => rigaClassifica(giocatore, null)).join("")}</ol>
-      </div>`;
-  }
-
-  if (inClassifica.length || inProva.length) {
+  if (inClassifica.length) {
     html += `
       <div class="azioni-classifica">
         <button class="btn quiet" type="button" data-condividi-classifica>Condividi la classifica</button>
@@ -2165,7 +2155,6 @@ function spiegazionePunti() {
       <ul>${obiettivi.join("")}</ul>
       <p>Patta: se vincono in più d'uno, ognuno prende 2/3 dei punti che avrebbe preso vincendo da solo.</p>
       <p>Suicidio: chi si elimina da solo conta come eliminato, ma perde il doppio; se avrebbe guadagnato, prende 0.</p>
-      <p>Si entra in classifica dopo ${partiteMinime} partite.</p>
     </details>`;
 }
 
@@ -2177,7 +2166,7 @@ function alboDOro() {
   const righe = concluse.map(stagione => {
     const campione = calcoloDi(stagione.id).inClassifica[0];
     if (!campione) {
-      return `<li><span class="nome-stagione">${pulisciHtml(stagione.name)}</span><span class="muted small">nessuno con ${partiteMinime} partite</span></li>`;
+      return `<li><span class="nome-stagione">${pulisciHtml(stagione.name)}</span><span class="muted small">nessuna partita</span></li>`;
     }
     const elo = scriviElo(calcoloDi(stagione.id).statistiche[campione.id].elo);
     return `
@@ -2443,7 +2432,7 @@ function sezioneTestaATesta() {
   if (conPartite.length < 2) return "";
 
   // Di base confronto i primi due in classifica
-  const ordinati = [...calcolo.inClassifica, ...calcolo.inProva];
+  const ordinati = calcolo.inClassifica;
   let { primo, secondo } = stato.testaATesta;
   if (!conPartite.some(g => g.id === primo)) primo = ordinati[0]?.id;
   if (!conPartite.some(g => g.id === secondo) || secondo === primo) secondo = ordinati.find(g => g.id !== primo)?.id;
@@ -3292,20 +3281,15 @@ function disegnaCorona(c, x, y, scala, angolo) {
 
 async function creaImmagineClassifica() {
   await document.fonts.ready;
-  const { statistiche, inClassifica, inProva } = calcolo;
-  const righe = [
-    ...inClassifica.map((giocatore, indice) => ({ giocatore, posizione: indice + 1 })),
-    ...inProva.map(giocatore => ({ giocatore, posizione: null }))
-  ];
+  const { statistiche, inClassifica } = calcolo;
+  const righe = inClassifica.map((giocatore, indice) => ({ giocatore, posizione: indice + 1 }));
 
   const fontTitoli = '"Big Shoulders Display", "Arial Narrow", sans-serif';
   const fontTesto = '"Atkinson Hyperlegible", system-ui, sans-serif';
   const larghezza = 1080;
   const altezzaRiga = 124;
   const inizioRighe = 300;
-  // Una piccola pausa tra chi è in classifica e chi ha meno partite
-  const stacco = inClassifica.length && inProva.length ? 40 : 0;
-  const altezza = inizioRighe + righe.length * altezzaRiga + stacco + 120;
+  const altezza = inizioRighe + righe.length * altezzaRiga + 120;
 
   const tela = document.createElement("canvas");
   tela.width = larghezza;
@@ -3327,7 +3311,7 @@ async function creaImmagineClassifica() {
   c.fillRect(72, inizioRighe - 40, larghezza - 144, 4);
 
   righe.forEach(({ giocatore, posizione }, indice) => {
-    const y = inizioRighe + indice * altezzaRiga + (posizione ? 0 : stacco);
+    const y = inizioRighe + indice * altezzaRiga;
     const s = statistiche[giocatore.id];
     const [sfondo, testo] = colorePedina(giocatore.id);
 
