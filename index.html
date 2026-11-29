@@ -195,15 +195,23 @@ h3 { font: 700 18px/1.25 var(--body); margin: 0; }
   background: var(--ink); color: var(--sea);
 }
 .barra-cronometro[hidden] { display: none; }
-.barra-cronometro .wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+/* Con il cronometro su due righe serve più spazio in fondo alla pagina */
+body:has(.barra-cronometro:not([hidden])) { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 140px); }
+.barra-cronometro .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding-top: 10px; padding-bottom: 10px; }
 .tempo-cronometro { display: grid; line-height: 1.1; }
 .tempo-cronometro span { font-size: 13px; opacity: .8; }
 .tempo-cronometro b { font: 800 32px/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-.pulsanti-cronometro { display: flex; gap: 8px; align-items: center; }
+/* Sul telefono i pulsanti vanno sotto il tempo, allineati a destra */
+.pulsanti-cronometro { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .pulsanti-cronometro .btn { background: var(--sea); color: var(--ink); padding: 8px 14px; }
 .pulsanti-cronometro .btn.red { background: var(--red); color: var(--red-ink); }
 .pulsanti-cronometro .icon-btn { border-color: rgba(255, 255, 255, .35); color: var(--sea); }
 .in-pausa .tempo-cronometro b { opacity: .6; }
+.elenco-bozze { list-style: none; margin: 4px 0 8px; padding: 0; }
+.elenco-bozze li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--sea-line); }
+.elenco-bozze li:last-child { border-bottom: 0; }
+.dati-bozza { flex: 1; display: grid; gap: 2px; }
+.dati-bozza b { font: 800 26px/1 var(--display); font-variant-numeric: tabular-nums; }
 
 /* Barra in basso */
 .tabs {
@@ -423,6 +431,9 @@ select {
 .btn[hidden] { display: none; }
 
 /* Durata e posta in gioco */
+.riga-data-ora { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+.riga-data-ora .field { margin-bottom: 4px; }
+.riga-data-hint { margin: 0 0 14px; }
 .seg-durata { grid-template-columns: repeat(3, 1fr); }
 .seg-durata button { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; padding-top: 7px; padding-bottom: 7px; }
 .seg-durata button small { font-size: 12.5px; font-weight: 400; opacity: .8; }
@@ -642,10 +653,12 @@ select.largo { width: 100%; }
 <dialog id="finestraPartita" aria-labelledby="titoloPartita">
   <form class="sheet" id="moduloPartita">
     <h2 id="titoloPartita">Nuova partita</h2>
-    <div class="row2">
+    <div class="riga-data-ora">
       <div class="field"><label for="campoData">Data</label><input type="date" id="campoData" required></div>
-      <div class="field"><label for="campoNota">Nota</label><input type="text" id="campoNota" maxlength="120" placeholder="Facoltativa"></div>
+      <div class="field"><label for="campoOra">Ora</label><input type="time" id="campoOra"></div>
     </div>
+    <p class="hint riga-data-hint">Data e ora decidono l'ordine delle partite: se ne segni una in ritardo, metti quelle vere.</p>
+    <div class="field"><label for="campoNota">Nota</label><input type="text" id="campoNota" maxlength="120" placeholder="Facoltativa"></div>
     <div class="field">
       <span class="lbl">Chi ha giocato</span>
       <div class="chips" id="sceltaGiocatori"></div>
@@ -676,7 +689,7 @@ select.largo { width: 100%; }
 <dialog id="finestraStagione" aria-labelledby="titoloStagione">
   <form class="sheet" id="moduloStagione">
     <h2 id="titoloStagione">Nuova stagione</h2>
-    <p class="hint">Tutti ripartono da 1000. Le partite dalla data di inizio in poi contano per la nuova stagione; quelle prima restano nella stagione vecchia e si possono sempre rivedere.</p>
+    <p class="hint">Tutti ripartono da 0. Le partite dalla data di inizio in poi contano per la nuova stagione; quelle prima restano nella stagione vecchia e si possono sempre rivedere.</p>
     <div class="field"><label for="campoNomeStagione">Nome</label><input type="text" id="campoNomeStagione" maxlength="40" required></div>
     <div class="field"><label for="campoInizioStagione">Inizia dal</label><input type="date" id="campoInizioStagione" required></div>
     <p class="err-msg" id="erroreStagione"></p>
@@ -720,6 +733,19 @@ select.largo { width: 100%; }
   </form>
 </dialog>
 
+<!-- I cronometri messi da parte: si sceglie se continuarne uno o partire da zero -->
+<dialog id="finestraBozzeCronometro" aria-labelledby="titoloBozzeCronometro">
+  <div class="sheet">
+    <h2 id="titoloBozzeCronometro">Continuare un cronometro?</h2>
+    <p class="hint">Questi cronometri sono salvati nelle bozze su questo dispositivo.</p>
+    <ul class="elenco-bozze" id="elencoBozzeCronometro"></ul>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-chiudi>Annulla</button>
+      <button class="btn red" type="button" data-cronometro="nuovo">Nuovo cronometro</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="finestraConferma" aria-labelledby="titoloConferma">
   <form class="sheet" method="dialog">
     <h2 id="titoloConferma"></h2>
@@ -745,11 +771,10 @@ const configFirebase = {
 const versioneFirebase = "10.12.2";
 
 // ===== Regole del punteggio =====
-const eloIniziale = 1000;
-const kPrimePartite = 80;     // K finché un giocatore è "nuovo"
-const kDopo = 40;             // K quando il punteggio si è assestato
-const partiteDaNuovo = 10;    // quante partite si resta "nuovi"
+const eloIniziale = 0;        // tutti partono da zero e si può andare anche sotto
+const kBase = 40;             // quanti punti si muovono in una partita "normale"
 const partiteMinime = 5;      // partite per entrare in classifica
+const quotaPatta = 2 / 3;     // in una patta ogni vincitore prende 2/3 di una vittoria da solo
 
 // Posta in gioco: il K si moltiplica per il fattore tavolo e per quello della durata.
 // Vale sia per chi guadagna sia per chi perde, così i punti non si gonfiano.
@@ -804,6 +829,7 @@ const fasceVecchie = [
 ];
 const giocatoriMassimi = 6;
 const chiaveCronometro = "cronometroPartita";
+const chiaveBozzeCronometro = "bozzeCronometro";
 
 // Segnaposto per "ora del server": al salvataggio diventa serverTimestamp()
 const oraServer = { segnaposto: "ora" };
@@ -859,10 +885,12 @@ const obiettiviStandard = [
   { nome: "24 territori", livello: "Medio", fattore: 1.05 },
   { nome: "Asia e Sud America", livello: "Difficile", fattore: 1.15 },
   { nome: "Asia e Africa", livello: "Difficile", fattore: 1.2 },
-  { nome: "Europa, Sud America e un terzo continente", livello: "Difficile", fattore: 1.25 },
+  { nome: "Europa, Sud America e un terzo continente", livello: "Molto difficile", fattore: 1.4 },
   { nome: "Europa, Oceania e un terzo continente", livello: "Molto difficile", fattore: 1.4 }
 ];
 const valoreAltroObiettivo = "altro";
+const valoreSuicidio = "suicidio";   // nel menu "eliminato da"
+
 
 const ordinali = ["primo", "secondo", "terzo", "quarto", "quinto", "sesto", "settimo", "ottavo", "nono", "decimo"];
 
@@ -917,6 +945,17 @@ function dataLocale(momento = Date.now()) {
 
 function dataDiOggi() {
   return dataLocale();
+}
+
+// Ora locale in formato 21:30
+function oraLocale(momento = Date.now()) {
+  const data = new Date(momento);
+  return `${String(data.getHours()).padStart(2, "0")}:${String(data.getMinutes()).padStart(2, "0")}`;
+}
+
+// L'ora di una partita: quella segnata, oppure quella in cui è stata salvata (le partite di prima non ce l'hanno)
+function oraDellaPartita(partita) {
+  return partita.time || oraLocale(inMillisecondi(partita.createdAt));
 }
 
 // 134 → "2 h 14 min", 45 → "45 min"
@@ -1292,8 +1331,10 @@ function calcoloDi(idStagione) {
 
 // ===== Calcolo dell'Elo =====
 
-// Ogni esito è { p: giocatore, s: "w" | "a" | "o", o: ordine di eliminazione, k: chi l'ha eliminato, c: colore }.
-// Posizione: 1 chi vince, 2 i sopravvissuti, poi gli eliminati (chi esce prima sta più in basso).
+// Ogni esito è { p: giocatore, s: "w" | "a" | "o", o: ordine di eliminazione, k: chi l'ha eliminato,
+// x: true se si è eliminato da solo (suicidio), c: colore }.
+// Posizione: 1 chi vince (anche più d'uno, in una patta), 2 i sopravvissuti,
+// poi gli eliminati (chi esce prima sta più in basso).
 function assegnaPosizioni(esiti) {
   const quantiEliminati = esiti.filter(esito => esito.s === "o").length;
   return esiti.map(esito => {
@@ -1305,7 +1346,8 @@ function assegnaPosizioni(esiti) {
       p: esito.p,
       s: esito.s,
       o: esito.s === "o" ? esito.o : null,
-      k: esito.s === "o" ? (esito.k ?? null) : null,
+      k: esito.s === "o" && !esito.x ? (esito.k ?? null) : null,
+      x: esito.s === "o" && esito.x === true,
       c: esito.c ?? null,
       pos: posizione
     };
@@ -1395,10 +1437,66 @@ function fattoreObiettivo(testo) {
   return obiettivoStandard(testo)?.fattore ?? 1;
 }
 
-// Ordine cronologico: prima la data, poi l'ora di inserimento
+// Ordine cronologico: prima la data, poi l'ora, poi il momento in cui è stata salvata
 function confrontaPartite(primaPartita, secondaPartita) {
   if (primaPartita.date !== secondaPartita.date) return primaPartita.date < secondaPartita.date ? -1 : 1;
+  const primaOra = oraDellaPartita(primaPartita);
+  const secondaOra = oraDellaPartita(secondaPartita);
+  if (primaOra !== secondaOra) return primaOra < secondaOra ? -1 : 1;
   return inMillisecondi(primaPartita.createdAt) - inMillisecondi(secondaPartita.createdAt);
+}
+
+// L'Elo arrotondato, con il segno meno tipografico sotto zero (e mai "−0")
+function scriviElo(valore) {
+  const arrotondato = Math.round(valore);
+  return arrotondato < 0 ? `−${Math.abs(arrotondato)}` : String(arrotondato);
+}
+
+// Quanto guadagna o perde ognuno contro tutti gli altri, date le posizioni
+function confrontiElo(esiti, eloPrima, posta) {
+  const k = kBase * posta.totale;
+  const variazioni = {};
+  for (const esito of esiti) {
+    let somma = 0;
+    for (const avversario of esiti) {
+      if (avversario === esito) continue;
+      let reale = 0;
+      if (esito.pos < avversario.pos) reale = 1;
+      else if (esito.pos === avversario.pos) reale = 0.5;
+      const atteso = 1 / (1 + Math.pow(10, (eloPrima[avversario.p] - eloPrima[esito.p]) / 400));
+      somma += reale - atteso;
+    }
+    variazioni[esito.p] = k / (esiti.length - 1) * somma;
+  }
+  return variazioni;
+}
+
+// I punti di una partita, con tutte le regole speciali:
+// - l'obiettivo pesa solo su chi vince;
+// - in una patta (più vincitori) ognuno prende 2/3 dei punti che avrebbe preso vincendo da solo,
+//   cioè con gli altri vincitori contati come sopravvissuti; gli altri giocatori si calcolano
+//   con i vincitori tutti al primo posto;
+// - chi si suicida conta come eliminato, ma la sua perdita raddoppia (e se avrebbe guadagnato, prende 0).
+function variazioniDellaPartita(esiti, eloPrima, posta, obiettivo) {
+  const variazioni = confrontiElo(esiti, eloPrima, posta);
+  const fattoreObiettivo = obiettivo ? obiettivo.fattore : 1;
+  const vincitori = esiti.filter(esito => esito.s === "w");
+
+  if (vincitori.length === 1) {
+    variazioni[vincitori[0].p] *= fattoreObiettivo;
+  } else if (vincitori.length > 1) {
+    for (const vincitore of vincitori) {
+      const comeSeVincesseDaSolo = esiti.map(esito =>
+        esito.s === "w" && esito !== vincitore ? { ...esito, pos: 2 } : esito);
+      const daSolo = confrontiElo(comeSeVincesseDaSolo, eloPrima, posta)[vincitore.p] * fattoreObiettivo;
+      variazioni[vincitore.p] = daSolo * quotaPatta;
+    }
+  }
+
+  for (const esito of esiti) {
+    if (esito.x) variazioni[esito.p] -= Math.abs(variazioni[esito.p]);
+  }
+  return variazioni;
 }
 
 function calcolaElo(giocatori, partite) {
@@ -1429,26 +1527,8 @@ function calcolaElo(giocatori, partite) {
     for (const esito of esiti) eloPrima[esito.p] = statistiche[esito.p].elo;
 
     const posta = postaInGioco(numeroGiocatori, partita.duration);
-    const variazioni = {};
-    for (const esito of esiti) {
-      const kBase = statistiche[esito.p].partite < partiteDaNuovo ? kPrimePartite : kDopo;
-      const k = kBase * posta.totale;
-      let somma = 0;
-      for (const avversario of esiti) {
-        if (avversario === esito) continue;
-        let reale = 0;
-        if (esito.pos < avversario.pos) reale = 1;
-        else if (esito.pos === avversario.pos) reale = 0.5;
-        const atteso = 1 / (1 + Math.pow(10, (eloPrima[avversario.p] - eloPrima[esito.p]) / 400));
-        somma += reale - atteso;
-      }
-      variazioni[esito.p] = k / (numeroGiocatori - 1) * somma;
-    }
-
-    // Come ha vinto: l'obiettivo pesa solo sui punti del vincitore, gli altri restano come sono
     const obiettivo = obiettivoStandard(partita.objective);
-    const vincitore = esiti.find(esito => esito.s === "w");
-    if (vincitore && obiettivo) variazioni[vincitore.p] *= obiettivo.fattore;
+    const variazioni = variazioniDellaPartita(esiti, eloPrima, posta, obiettivo);
 
     const eloDopo = {};
     for (const esito of esiti) {
@@ -1487,6 +1567,9 @@ function calcolaElo(giocatori, partite) {
         elo: s.elo,
         s: esito.s,
         o: esito.o,
+        k: esito.k ?? null,
+        x: Boolean(esito.x),
+        patta: esiti.filter(altro => altro.s === "w").length > 1,
         eliminazioni: eliminazioniInPartita,
         eraIlPiuBasso: numeroGiocatori >= 3 && eloPrima[esito.p] < Math.min(...altriElo),
         durata: partita.duration ?? null,
@@ -1563,7 +1646,7 @@ function calcolaRecord(calcoloStagione) {
     const minuti = voce.partita.minutes;
     if (minuti && (!partitaPiuLunga || minuti > partitaPiuLunga.valore)) {
       const vincitore = voce.esiti.find(esito => esito.s === "w");
-      partitaPiuLunga = { chi: vincitore.p, valore: minuti, data: voce.partita.date };
+      if (vincitore) partitaPiuLunga = { chi: vincitore.p, valore: minuti, data: voce.partita.date };
     }
     for (const esito of voce.esiti) {
       const elo = voce.eloDopo[esito.p];
@@ -1582,7 +1665,7 @@ function calcolaRecord(calcoloStagione) {
   }
 
   const record = [];
-  if (eloPiuAlto) record.push({ titolo: "Elo più alto", chi: eloPiuAlto.chi, valore: Math.round(eloPiuAlto.valore), dettaglio: formattaDataBreve(eloPiuAlto.data) });
+  if (eloPiuAlto) record.push({ titolo: "Elo più alto", chi: eloPiuAlto.chi, valore: scriviElo(eloPiuAlto.valore), dettaglio: formattaDataBreve(eloPiuAlto.data) });
   if (serieMigliore) record.push({ titolo: "Più vittorie di fila", chi: serieMigliore.chi, valore: serieMigliore.valore, dettaglio: serieMigliore.valore === 1 ? "vittoria" : "vittorie" });
   if (saltoPiuGrande && saltoPiuGrande.valore > 0) record.push({ titolo: "Salto più grande", chi: saltoPiuGrande.chi, valore: conSegno(saltoPiuGrande.valore), dettaglio: formattaDataBreve(saltoPiuGrande.data) });
   if (crolloPiuGrande && crolloPiuGrande.valore < 0) record.push({ titolo: "Crollo più grande", chi: crolloPiuGrande.chi, valore: conSegno(crolloPiuGrande.valore), dettaglio: formattaDataBreve(crolloPiuGrande.data) });
@@ -1749,37 +1832,47 @@ function pallinoArmata(idColore) {
   return `<span class="pallino" style="--c:${colore.sfondo}" title="armata ${colore.nome}" aria-label="armata ${colore.nome}"></span>`;
 }
 
-function descriviEsito(esito, breve = false) {
-  if (esito.s === "w") return "vince";
+// inPatta: la partita ha più vincitori
+function descriviEsito(esito, breve = false, inPatta = false) {
+  if (esito.s === "w") return inPatta ? "vince in patta" : "vince";
   if (esito.s === "a") return "sopravvive";
-  if (breve) return `eliminato ${esito.o}°`;
+  if (breve) return esito.x ? `suicida ${esito.o}°` : `eliminato ${esito.o}°`;
+  const quando = ordinali[esito.o - 1] || esito.o + "°";
+  if (esito.x) return `si elimina da solo per ${quando} (suicidio)`;
   const da = esito.k ? ` da ${nomeGiocatore(esito.k)}` : "";
-  return `eliminato per ${ordinali[esito.o - 1] || esito.o + "°"}${da}`;
+  return `eliminato per ${quando}${da}`;
+}
+
+function quantiVincitori(esiti) {
+  return (esiti || []).filter(esito => esito.s === "w").length;
 }
 
 function ordinaPerPosizione(esiti) {
   return esiti.slice().sort((primo, secondo) => primo.pos - secondo.pos);
 }
 
-// eliminati: [{ nome, da }] nell'ordine in cui sono usciti
-function componiRiassunto(vincitore, sopravvissuti, eliminati) {
+// vincitori: nomi (più d'uno è una patta); eliminati: [{ nome, da, suicidio }] nell'ordine in cui sono usciti
+function componiRiassunto(vincitori, sopravvissuti, eliminati) {
   const parti = [];
-  if (vincitore) parti.push("vince " + vincitore);
+  if (vincitori.length === 1) parti.push("vince " + vincitori[0]);
+  if (vincitori.length > 1) parti.push("patta tra " + elencaNomi(vincitori));
   if (sopravvissuti.length === 1) parti.push("sopravvive " + sopravvissuti[0]);
   if (sopravvissuti.length > 1) parti.push("sopravvivono " + elencaNomi(sopravvissuti));
-  const nomiEliminati = eliminati.map(eliminato => eliminato.da ? `${eliminato.nome} (da ${eliminato.da})` : eliminato.nome);
+  const nomiEliminati = eliminati.map(eliminato => {
+    if (eliminato.suicidio) return `${eliminato.nome} (suicidio)`;
+    return eliminato.da ? `${eliminato.nome} (da ${eliminato.da})` : eliminato.nome;
+  });
   if (nomiEliminati.length === 1) parti.push("eliminato " + nomiEliminati[0]);
   if (nomiEliminati.length > 1) parti.push("eliminati nell'ordine " + nomiEliminati.join(", "));
   return parti.join("; ");
 }
 
 function descriviPartita(esiti) {
-  const vincitore = esiti.find(esito => esito.s === "w");
   return componiRiassunto(
-    vincitore ? nomeGiocatore(vincitore.p) : "",
+    esiti.filter(esito => esito.s === "w").map(esito => nomeGiocatore(esito.p)),
     esiti.filter(esito => esito.s === "a").map(esito => nomeGiocatore(esito.p)),
     esiti.filter(esito => esito.s === "o").sort((a, b) => a.o - b.o)
-      .map(esito => ({ nome: nomeGiocatore(esito.p), da: esito.k ? nomeGiocatore(esito.k) : null }))
+      .map(esito => ({ nome: nomeGiocatore(esito.p), da: esito.k ? nomeGiocatore(esito.k) : null, suicidio: Boolean(esito.x) }))
   );
 }
 
@@ -1787,6 +1880,7 @@ function descriviPartita(esiti) {
 function fotografiaPartita(partita) {
   return {
     data: partita.date,
+    ora: partita.time ?? null,
     nota: partita.note || "",
     obiettivo: partita.objective || "",
     durata: partita.duration ?? null,
@@ -1796,6 +1890,7 @@ function fotografiaPartita(partita) {
       esito: esito.s === "w" ? "vince" : esito.s === "a" ? "sopravvive" : "eliminato",
       ordine: esito.o ?? null,
       eliminatoDa: esito.k ? nomeGiocatore(esito.k) : null,
+      suicidio: Boolean(esito.x),
       colore: esito.c ?? null
     }))
   };
@@ -1825,14 +1920,14 @@ function testoFotografia(fotografia) {
   if (!fotografia) return "";
   if (fotografia.risultati) {
     const risultati = fotografia.risultati;
-    const vincitore = risultati.find(r => r.esito === "vince");
     const riassunto = componiRiassunto(
-      vincitore?.nome || "",
+      risultati.filter(r => r.esito === "vince").map(r => r.nome),
       risultati.filter(r => r.esito === "sopravvive").map(r => r.nome),
-      risultati.filter(r => r.esito === "eliminato").sort((a, b) => a.ordine - b.ordine).map(r => ({ nome: r.nome, da: r.eliminatoDa }))
+      risultati.filter(r => r.esito === "eliminato").sort((a, b) => a.ordine - b.ordine)
+        .map(r => ({ nome: r.nome, da: r.eliminatoDa, suicidio: Boolean(r.suicidio) }))
     );
     const colori = risultati.filter(r => r.colore).map(r => `${r.nome} ${r.colore}`);
-    let testo = `${formattaData(fotografia.data)}. ${riassunto}.`;
+    let testo = `${formattaData(fotografia.data)}${fotografia.ora ? ", " + fotografia.ora : ""}. ${riassunto}.`;
     if (fotografia.obiettivo) testo += ` Obiettivo: ${fotografia.obiettivo}.`;
     const durata = testoDurata(fotografia.durata, fotografia.minuti, risultati.length);
     if (durata) testo += ` Durata: ${durata}.`;
@@ -1985,7 +2080,7 @@ function vistaClassifica() {
           <div class="who"><button type="button" data-giocatore="${primo.id}">${pulisciHtml(primo.name)}</button></div>
           <div class="muted small">${contaPartite(s.partite)}, ${s.vittorie} ${s.vittorie === 1 ? "vittoria" : "vittorie"}</div>
         </div>
-        <div class="score"><b>${Math.round(s.elo)}</b><span>punti Elo${ultima}</span></div>
+        <div class="score"><b>${scriviElo(s.elo)}</b><span>punti Elo${ultima}</span></div>
       </div>`;
 
     const tuttiGliElo = inClassifica.map(giocatore => statistiche[giocatore.id].elo);
@@ -2029,7 +2124,7 @@ function vistaClassifica() {
           <span class="sub">${contaPartite(s.partite)}, ${s.vittorie} ${s.vittorie === 1 ? "vittoria" : "vittorie"} (${percentuale(s.vittorie, s.partite)}%)</span>
           ${barra}
         </div>
-        <div class="elo"><b>${Math.round(s.elo)}</b>${variazione}</div>
+        <div class="elo"><b>${scriviElo(s.elo)}</b>${variazione}</div>
       </li>`;
   }
 }
@@ -2046,7 +2141,7 @@ function spiegazionePunti() {
   return `
     <details class="spiegazione">
       <summary>Come si calcolano i punti</summary>
-      <p>Si parte da ${eloIniziale}. In ogni partita ognuno viene confrontato con tutti gli altri:
+      <p>Si parte da ${eloIniziale} e si può andare anche sotto zero. In ogni partita ognuno viene confrontato con tutti gli altri:
         arrivare davanti a chi ha più Elo di te vale di più, finire dietro a chi ne ha meno costa di più.
         Prima chi vince, poi i sopravvissuti alla pari, poi gli eliminati: chi esce prima sta più in basso.</p>
       <p>La posta in gioco cresce con il tavolo e con la durata, sia per chi guadagna sia per chi perde:</p>
@@ -2064,8 +2159,9 @@ function spiegazionePunti() {
       <p>Chi vince prende in più il moltiplicatore dell'obiettivo con cui ha vinto; per gli altri non cambia niente.
         Un obiettivo non segnato o fuori lista conta ×1.</p>
       <ul>${obiettivi.join("")}</ul>
-      <p>Nelle prime ${partiteDaNuovo} partite di ognuno i punti contano il doppio, così il punteggio si assesta in fretta.
-        Si entra in classifica dopo ${partiteMinime} partite.</p>
+      <p>Patta: se vincono in più d'uno, ognuno prende 2/3 dei punti che avrebbe preso vincendo da solo.</p>
+      <p>Suicidio: chi si elimina da solo conta come eliminato, ma perde il doppio; se avrebbe guadagnato, prende 0.</p>
+      <p>Si entra in classifica dopo ${partiteMinime} partite.</p>
     </details>`;
 }
 
@@ -2079,7 +2175,7 @@ function alboDOro() {
     if (!campione) {
       return `<li><span class="nome-stagione">${pulisciHtml(stagione.name)}</span><span class="muted small">nessuno con ${partiteMinime} partite</span></li>`;
     }
-    const elo = Math.round(calcoloDi(stagione.id).statistiche[campione.id].elo);
+    const elo = scriviElo(calcoloDi(stagione.id).statistiche[campione.id].elo);
     return `
       <li>
         <span class="nome-stagione">${pulisciHtml(stagione.name)}</span>
@@ -2094,6 +2190,7 @@ function schedaPartita(partita) {
   const variazioni = calcolo.variazioniPerPartita[partita.id] || {};
   const titolo = partita.deleted ? "Eliminata" : "Partita " + calcolo.numeroPartita[partita.id];
 
+  const inPatta = quantiVincitori(partita.results) > 1;
   const righe = ordinaPerPosizione(partita.results || []).map(esito => {
     const variazione = variazioni[esito.p];
     const punti = variazione != null
@@ -2102,7 +2199,7 @@ function schedaPartita(partita) {
     return `
       <li class="${esito.s === "w" ? "win" : ""}">
         ${pedina(esito.p, "sm")}
-        <span><span class="nm">${pulisciHtml(nomeGiocatore(esito.p))}</span>${pallinoArmata(esito.c)} <span class="out">${pulisciHtml(descriviEsito(esito))}</span></span>
+        <span><span class="nm">${pulisciHtml(nomeGiocatore(esito.p))}</span>${pallinoArmata(esito.c)} <span class="out">${pulisciHtml(descriviEsito(esito, false, inPatta))}</span></span>
         ${punti}
       </li>`;
   });
@@ -2118,7 +2215,7 @@ function schedaPartita(partita) {
 
   return `
     <article class="game${partita.deleted ? " deleted" : ""}">
-      <header><span class="num">${titolo}</span><span class="muted small">${pulisciHtml(formattaData(partita.date))}</span></header>
+      <header><span class="num">${titolo}</span><span class="muted small">${pulisciHtml(formattaData(partita.date))}${partita.time ? ", " + pulisciHtml(partita.time) : ""}</span></header>
       ${partita.deleted ? `<span class="tag">eliminata, non conta nel punteggio</span>` : ""}
       <p class="meta-partita muted small">${pulisciHtml(dettagliPartita(partita))}</p>
       ${partita.objective ? `<p class="note">Obiettivo: ${pulisciHtml(partita.objective)}</p>` : ""}
@@ -2191,7 +2288,7 @@ function vistaGiocatori() {
     <li><button type="button" data-giocatore="${giocatore.id}">
       ${pedina(giocatore.id)}
       <span><span class="pn">${pulisciHtml(giocatore.name)}</span><br><span class="muted small">${contaPartite(statistiche[giocatore.id].partite)}</span></span>
-      <span class="pe">${Math.round(statistiche[giocatore.id].elo)}</span>
+      <span class="pe">${scriviElo(statistiche[giocatore.id].elo)}</span>
     </button></li>`;
 
   html += `<ul class="plist">${attivi.map(voceElenco).join("")}</ul>`;
@@ -2426,12 +2523,12 @@ function graficoElo(andamento) {
   const ultimo = andamento[andamento.length - 1];
 
   return `
-    <svg class="chart" viewBox="0 0 ${larghezza} ${altezza}" preserveAspectRatio="none" role="img" aria-label="Andamento Elo da ${eloIniziale} a ${Math.round(ultimo)}">
+    <svg class="chart" viewBox="0 0 ${larghezza} ${altezza}" preserveAspectRatio="none" role="img" aria-label="Andamento Elo da ${eloIniziale} a ${scriviElo(ultimo)}">
       <line class="base" x1="${margine}" x2="${larghezza - margine}" y1="${y(eloIniziale)}" y2="${y(eloIniziale)}" vector-effect="non-scaling-stroke"/>
       <polyline class="line" points="${punti}" vector-effect="non-scaling-stroke"/>
       <circle class="dot" cx="${x(andamento.length - 1)}" cy="${y(ultimo)}" r="4.5"/>
     </svg>
-    <div class="muted small riga-agli-estremi"><span>inizio, ${eloIniziale}</span><span>oggi, ${Math.round(ultimo)}</span></div>`;
+    <div class="muted small riga-agli-estremi"><span>inizio, ${eloIniziale}</span><span>oggi, ${scriviElo(ultimo)}</span></div>`;
 }
 
 function apriGiocatore(id) {
@@ -2465,7 +2562,7 @@ function apriGiocatore(id) {
   if (ultimePartite.length) {
     const righe = ultimePartite.map(voce => `
       <li>
-        <span>${pulisciHtml(formattaDataBreve(voce.data))}, ${descriviEsito(voce)}</span>
+        <span>${pulisciHtml(formattaDataBreve(voce.data))}, ${descriviEsito(voce, false, voce.patta)}</span>
         <span class="delta ${classeVariazione(voce.variazione)}">${conSegno(voce.variazione)}</span>
       </li>`);
     elencoUltime = `<h3 class="spazio-sopra">Ultime partite</h3><ul class="recent">${righe.join("")}</ul>`;
@@ -2498,7 +2595,7 @@ function apriGiocatore(id) {
         <div class="muted small">${pulisciHtml(sottotitolo)}</div>
       </div>
     </div>
-    <div class="p-elo"><b>${Math.round(s.elo)}</b><span class="muted">punti Elo, massimo ${Math.round(s.massimo)}</span></div>
+    <div class="p-elo"><b>${scriviElo(s.elo)}</b><span class="muted">punti Elo, massimo ${scriviElo(s.massimo)}</span></div>
     ${graficoElo(s.andamento)}
     <div class="stats">
       <div><b>${s.partite}</b><span>partite</span></div>
@@ -2588,6 +2685,7 @@ function apriPartita(idPartita, tempoCronometrato = null) {
     bozza = {
       id: idPartita,
       data: partita.date,
+      ora: oraDellaPartita(partita),
       nota: partita.note || "",
       obiettivo: partita.objective || "",
       durata: partita.duration ?? null,
@@ -2597,12 +2695,13 @@ function apriPartita(idPartita, tempoCronometrato = null) {
       esiti: Object.fromEntries(esiti.map(esito => [esito.p, esito.s])),
       ordineEliminati: esiti.filter(esito => esito.s === "o").sort((a, b) => a.o - b.o).map(esito => esito.p),
       uccisoDa: Object.fromEntries(esiti.filter(esito => esito.k).map(esito => [esito.p, esito.k])),
+      suicida: Object.fromEntries(esiti.filter(esito => esito.x).map(esito => [esito.p, true])),
       coloreDi: Object.fromEntries(esiti.filter(esito => esito.c).map(esito => [esito.p, esito.c]))
     };
   } else {
     bozza = {
-      id: null, data: dataDiOggi(), nota: "", obiettivo: "", durata: null, minuti: null, daCronometro: false,
-      scelti: [], esiti: {}, ordineEliminati: [], uccisoDa: {}, coloreDi: {}
+      id: null, data: dataDiOggi(), ora: oraLocale(), nota: "", obiettivo: "", durata: null, minuti: null, daCronometro: false,
+      scelti: [], esiti: {}, ordineEliminati: [], uccisoDa: {}, suicida: {}, coloreDi: {}
     };
   }
 
@@ -2611,13 +2710,15 @@ function apriPartita(idPartita, tempoCronometrato = null) {
     bozza.minuti = minuti;
     bozza.durata = fasciaDaMinuti(minuti).id;
     bozza.daCronometro = true;
-    // Una serata che finisce dopo mezzanotte conta per il giorno in cui è iniziata
+    // Una serata che finisce dopo mezzanotte conta per il giorno e l'ora in cui è iniziata
     bozza.data = dataLocale(cronometro.avviatoIl);
+    bozza.ora = oraLocale(cronometro.avviatoIl);
   }
 
   trova("#titoloPartita").textContent = partita ? "Modifica partita" : "Nuova partita";
   trova("#btnSalvaPartita").textContent = partita ? "Salva modifiche" : "Salva partita";
   trova("#campoData").value = bozza.data;
+  trova("#campoOra").value = bozza.ora;
   trova("#campoNota").value = bozza.nota;
   trova("#errorePartita").textContent = "";
   preparaSceltaObiettivo(bozza.obiettivo);
@@ -2636,12 +2737,14 @@ function possibiliUccisori(idEliminato) {
 function esitiDellaBozza() {
   const esiti = bozza.scelti.map(id => {
     const eliminato = bozza.esiti[id] === "o";
-    const uccisore = eliminato && possibiliUccisori(id).includes(bozza.uccisoDa[id]) ? bozza.uccisoDa[id] : null;
+    const suicidio = eliminato && bozza.suicida[id] === true;
+    const uccisore = eliminato && !suicidio && possibiliUccisori(id).includes(bozza.uccisoDa[id]) ? bozza.uccisoDa[id] : null;
     return {
       p: id,
       s: bozza.esiti[id],
       o: eliminato ? bozza.ordineEliminati.indexOf(id) + 1 : null,
       k: uccisore,
+      x: suicidio,
       c: bozza.coloreDi[id] || null
     };
   });
@@ -2653,7 +2756,7 @@ function problemaDellaBozza() {
   if (bozza.scelti.length > giocatoriMassimi) return `Al massimo ${giocatoriMassimi} giocatori per partita.`;
   const vincitori = bozza.scelti.filter(id => bozza.esiti[id] === "w").length;
   if (vincitori === 0) return "Indica chi ha vinto.";
-  if (vincitori > 1) return "Può vincere una sola persona.";
+  if (vincitori === bozza.scelti.length) return "Non possono vincere tutti: almeno uno deve perdere.";
   if (!bozza.data) return "Inserisci la data.";
   return "";
 }
@@ -2718,7 +2821,11 @@ function disegnaBozza() {
           <div class="colori" role="group" aria-label="Colore dell'armata di ${nome}, facoltativo">${pulsantiColore}</div>
         </li>`;
     });
-    html += `<div class="field"><span class="lbl">Come è finita</span><p class="hint">I pallini sono il colore dell'armata: facoltativo.</p><ul class="outcomes">${righe.join("")}</ul></div>`;
+    const vincitori = bozza.scelti.filter(id => bozza.esiti[id] === "w");
+    const testoPatta = vincitori.length > 1
+      ? `<p class="hint avviso-patta">Patta tra ${pulisciHtml(elencaNomi(vincitori.map(nomeGiocatore)))}: ognuno prende 2/3 dei punti che avrebbe preso vincendo da solo.</p>`
+      : "";
+    html += `<div class="field"><span class="lbl">Come è finita</span><p class="hint">Più vincitori fanno una patta. I pallini sono il colore dell'armata: facoltativo.</p><ul class="outcomes">${righe.join("")}</ul>${testoPatta}</div>`;
   }
 
   if (bozza.ordineEliminati.length) {
@@ -2727,8 +2834,9 @@ function disegnaBozza() {
     const righe = bozza.ordineEliminati.map((id, indice) => {
       const nome = pulisciHtml(nomeGiocatore(id));
       const candidati = possibiliUccisori(id);
+      const suicidio = bozza.suicida[id] === true;
       const opzioniUccisore = candidati.map(candidato =>
-        `<option value="${candidato}" ${bozza.uccisoDa[id] === candidato ? "selected" : ""}>${pulisciHtml(nomeGiocatore(candidato))}</option>`).join("");
+        `<option value="${candidato}" ${!suicidio && bozza.uccisoDa[id] === candidato ? "selected" : ""}>${pulisciHtml(nomeGiocatore(candidato))}</option>`).join("");
       return `
         <li>
           ${pedina(id, "sm")}<span>${nome}</span>
@@ -2737,6 +2845,7 @@ function disegnaBozza() {
           <label class="eliminato-da">da
             <select data-ucciso="${id}" aria-label="Chi ha eliminato ${nome}">
               <option value="">non segnato</option>${opzioniUccisore}
+              <option value="${valoreSuicidio}" ${suicidio ? "selected" : ""}>sé stesso (suicidio)</option>
             </select>
           </label>
         </li>`;
@@ -2744,7 +2853,8 @@ function disegnaBozza() {
     html += `
       <div class="field">
         <span class="lbl">Ordine di eliminazione</span>
-        <p class="hint">In alto chi è uscito per primo. Si riempie nell'ordine in cui tocchi Eliminato; usa le frecce per correggere.</p>
+        <p class="hint">In alto chi è uscito per primo. Si riempie nell'ordine in cui tocchi Eliminato; usa le frecce per correggere.
+          Il suicidio conta come eliminazione, ma fa perdere il doppio.</p>
         <ol class="elim">${righe.join("")}</ol>
       </div>`;
   }
@@ -2769,6 +2879,7 @@ function disegnaAnteprima() {
   const partitaDiProva = {
     id: bozza.id || "anteprima",
     date: bozza.data,
+    time: bozza.ora || null,
     duration: bozza.durata,
     objective: bozza.obiettivo,
     results: esiti,
@@ -2825,6 +2936,7 @@ trova("#moduloPartita").addEventListener("click", evento => {
       bozza.ordineEliminati = bozza.ordineEliminati.filter(x => x !== id);
       delete bozza.esiti[id];
       delete bozza.uccisoDa[id];
+      delete bozza.suicida[id];
       delete bozza.coloreDi[id];
     } else {
       if (bozza.scelti.length >= giocatoriMassimi) return;
@@ -2834,16 +2946,14 @@ trova("#moduloPartita").addEventListener("click", evento => {
   } else if (dati.esitoDi) {
     const id = dati.esitoDi;
     const esito = dati.esito;
-    // Un solo vincitore: chi vinceva prima torna sopravvissuto
-    if (esito === "w") {
-      for (const altro of bozza.scelti) {
-        if (bozza.esiti[altro] === "w") bozza.esiti[altro] = "a";
-      }
-    }
+    // Si possono segnare più vincitori: è una patta
     bozza.esiti[id] = esito;
     bozza.ordineEliminati = bozza.ordineEliminati.filter(x => x !== id);
     if (esito === "o") bozza.ordineEliminati.push(id);
-    else delete bozza.uccisoDa[id];
+    else {
+      delete bozza.uccisoDa[id];
+      delete bozza.suicida[id];
+    }
   } else if (dati.coloreDi) {
     const id = dati.coloreDi;
     const colore = dati.colore;
@@ -2875,13 +2985,21 @@ trova("#moduloPartita").addEventListener("click", evento => {
 trova("#moduloPartita").addEventListener("change", evento => {
   const menu = evento.target.closest("select[data-ucciso]");
   if (!menu) return;
-  if (menu.value) bozza.uccisoDa[menu.dataset.ucciso] = menu.value;
-  else delete bozza.uccisoDa[menu.dataset.ucciso];
+  const id = menu.dataset.ucciso;
+  delete bozza.uccisoDa[id];
+  delete bozza.suicida[id];
+  if (menu.value === valoreSuicidio) bozza.suicida[id] = true;
+  else if (menu.value) bozza.uccisoDa[id] = menu.value;
   disegnaAnteprima();
 });
 
 trova("#campoData").addEventListener("input", evento => {
   bozza.data = evento.target.value;
+  disegnaAnteprima();
+});
+
+trova("#campoOra").addEventListener("input", evento => {
+  bozza.ora = evento.target.value;
   disegnaAnteprima();
 });
 
@@ -2955,6 +3073,7 @@ trova("#moduloPartita").addEventListener("submit", async evento => {
   const esiti = esitiDellaBozza();
   const nuovaVersione = {
     date: bozza.data,
+    time: bozza.ora || null,
     note: bozza.nota.trim(),
     objective: bozza.obiettivo.trim(),
     duration: bozza.durata,
@@ -3122,7 +3241,7 @@ async function creaImmaginePartita(partita) {
     c.fillText(nomeGiocatore(esito.p), 186, y + 40);
     c.fillStyle = "#4d5f6c";
     c.font = `400 32px ${fontTesto}`;
-    c.fillText(descriviEsito(esito), 186, y + 84);
+    c.fillText(descriviEsito(esito, false, quantiVincitori(partita.results) > 1), 186, y + 84);
 
     const variazione = variazioni[esito.p] ?? 0;
     c.textAlign = "right";
@@ -3131,7 +3250,7 @@ async function creaImmaginePartita(partita) {
     c.fillText(conSegno(variazione), larghezza - 72, y + 52);
     c.fillStyle = "#4d5f6c";
     c.font = `400 30px ${fontTesto}`;
-    c.fillText(`ora ${Math.round(eloDopo[esito.p] ?? eloIniziale)}`, larghezza - 72, y + 92);
+    c.fillText(`ora ${scriviElo(eloDopo[esito.p] ?? eloIniziale)}`, larghezza - 72, y + 92);
     c.textAlign = "left";
   });
 
@@ -4158,6 +4277,99 @@ function azzeraCronometro() {
   disegna();
 }
 
+// ----- Bozze del cronometro -----
+// Una partita lasciata a metà: il tempo si mette da parte e si riprende un'altra volta.
+// Restano su questo dispositivo, una lista per lega: [{ id, lega, avviatoIl, accumulato, salvatoIl }]
+function leggiBozzeCronometro() {
+  try {
+    const bozze = JSON.parse(localStorage.getItem(chiaveBozzeCronometro));
+    return Array.isArray(bozze) ? bozze : [];
+  } catch (errore) {
+    return [];
+  }
+}
+
+function scriviBozzeCronometro(bozze) {
+  try {
+    localStorage.setItem(chiaveBozzeCronometro, JSON.stringify(bozze));
+  } catch (errore) { /* senza memoria del browser le bozze non si possono tenere */ }
+}
+
+function bozzeDellaLega() {
+  return leggiBozzeCronometro()
+    .filter(voce => voce.lega === stato.legaAttiva)
+    .sort((a, b) => b.salvatoIl - a.salvatoIl);
+}
+
+function salvaCronometroInBozza() {
+  if (!cronometro) return;
+  const bozze = leggiBozzeCronometro();
+  bozze.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    lega: stato.legaAttiva,
+    avviatoIl: cronometro.avviatoIl,
+    accumulato: tempoTrascorso(),
+    salvatoIl: Date.now()
+  });
+  scriviBozzeCronometro(bozze);
+  azzeraCronometro();
+  mostraNotifica("Cronometro salvato nelle bozze: lo ritrovi toccando Cronometro");
+}
+
+// Il pulsante Cronometro: se ci sono bozze chiede se continuarne una
+function quandoTocchiCronometro() {
+  if (!bozzeDellaLega().length) {
+    avviaCronometro();
+    return;
+  }
+  disegnaBozzeCronometro();
+  trova("#finestraBozzeCronometro").showModal();
+}
+
+function disegnaBozzeCronometro() {
+  const bozze = bozzeDellaLega();
+  if (!bozze.length) {
+    trova("#finestraBozzeCronometro").close();
+    return;
+  }
+  trova("#elencoBozzeCronometro").innerHTML = bozze.map(voce => `
+    <li>
+      <div class="dati-bozza">
+        <b>${formattaCronometro(voce.accumulato)}</b>
+        <span class="muted small">iniziata ${pulisciHtml(formattaDataBreve(dataLocale(voce.avviatoIl)))} alle ${oraLocale(voce.avviatoIl)}</span>
+      </div>
+      <button class="btn" type="button" data-bozza-cronometro="continua" data-id="${voce.id}">Continua</button>
+      <button class="icon-btn" type="button" data-bozza-cronometro="elimina" data-id="${voce.id}" aria-label="Elimina questa bozza">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </li>`).join("");
+}
+
+// Continuando, il cronometro riparte da dove era rimasto: il tempo passato in bozza non conta
+function continuaBozzaCronometro(id) {
+  const bozze = leggiBozzeCronometro();
+  const voce = bozze.find(b => b.id === id);
+  if (!voce) return;
+  scriviBozzeCronometro(bozze.filter(b => b.id !== id));
+  cronometro = { avviatoIl: voce.avviatoIl, accumulato: voce.accumulato, ripartitoIl: Date.now(), finito: false };
+  salvaCronometro();
+  trova("#finestraBozzeCronometro").close();
+  disegna();
+}
+
+async function eliminaBozzaCronometro(id) {
+  const voce = leggiBozzeCronometro().find(b => b.id === id);
+  if (!voce) return;
+  const conferma = await chiediConferma(
+    "Eliminare la bozza?",
+    `Il tempo salvato (${formattaCronometro(voce.accumulato)}) andrà perso.`,
+    "Elimina"
+  );
+  if (!conferma) return;
+  scriviBozzeCronometro(leggiBozzeCronometro().filter(b => b.id !== id));
+  disegnaBozzeCronometro();
+}
+
 function aggiornaTempoCronometro() {
   trova("#tempoCronometro").textContent = formattaCronometro(tempoTrascorso());
 }
@@ -4182,11 +4394,14 @@ function disegnaCronometro() {
   trova("#statoCronometro").textContent = statoTesto;
   barra.classList.toggle("in-pausa", !inCorso);
 
+  // Prima Stop (o Registra), poi Pausa (o Riprendi)
   let pulsanti = "";
-  if (inCorso) pulsanti += `<button class="btn" type="button" data-cronometro="pausa">Pausa</button>`;
-  else pulsanti += `<button class="btn" type="button" data-cronometro="riprendi">Riprendi</button>`;
   if (cronometro.finito) pulsanti += `<button class="btn red" type="button" data-cronometro="registra">Registra</button>`;
   else pulsanti += `<button class="btn red" type="button" data-cronometro="stop">Stop</button>`;
+  if (inCorso) pulsanti += `<button class="btn" type="button" data-cronometro="pausa">Pausa</button>`;
+  else pulsanti += `<button class="btn" type="button" data-cronometro="riprendi">Riprendi</button>`;
+  // Per una partita da finire un'altra volta
+  pulsanti += `<button class="btn" type="button" data-cronometro="bozza">Bozza</button>`;
   pulsanti += `<button class="icon-btn" type="button" data-cronometro="azzera" aria-label="Azzera il cronometro">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 
@@ -4210,6 +4425,11 @@ async function gestisciCronometro(azione) {
   else if (azione === "riprendi") riprendiCronometro();
   else if (azione === "stop") fermaCronometro();
   else if (azione === "registra") apriPartita(null, cronometro.accumulato);
+  else if (azione === "bozza") salvaCronometroInBozza();
+  else if (azione === "nuovo") {
+    trova("#finestraBozzeCronometro").close();
+    avviaCronometro();
+  }
   else if (azione === "azzera") {
     const conferma = await chiediConferma(
       "Azzerare il cronometro?",
@@ -4220,7 +4440,7 @@ async function gestisciCronometro(azione) {
   }
 }
 
-trova("#btnAvviaCronometro").addEventListener("click", avviaCronometro);
+trova("#btnAvviaCronometro").addEventListener("click", quandoTocchiCronometro);
 
 // Se il cronometro cambia in un'altra scheda del browser, mi allineo
 window.addEventListener("storage", evento => {
@@ -4265,6 +4485,10 @@ document.addEventListener("click", async evento => {
     scegliColoreGiocatore(dati.dove, dati.coloreGiocatore);
   } else if (dati.cronometro) {
     gestisciCronometro(dati.cronometro);
+  } else if (dati.bozzaCronometro === "continua") {
+    continuaBozzaCronometro(dati.id);
+  } else if (dati.bozzaCronometro === "elimina") {
+    eliminaBozzaCronometro(dati.id);
   } else if (dati.condividi) {
     apriCondivisione(dati.condividi);
   } else if (dati.modifica) {
